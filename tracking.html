@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المخزون | تتبع الشحنات</title>
+    <meta name="description" content="نظام تتبع الشحنات - إنشاء وتتبع ومتابعة حالة الشحنات">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-right">
+                    <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="fas fa-bars"></i></button>
+                    <h2 class="page-title">تتبع الشحنات</h2>
+                </div>
+                <div class="header-left">
+                    <div class="header-notification" onclick="window.location.href='index.html'">
+                        <i class="fas fa-home"></i>
+                    </div>
+                </div>
+            </header>
+
+            <div class="page-content">
+                <!-- بحث بالرقم -->
+                <div class="tracking-search-box animate-in">
+                    <h2><i class="fas fa-search-location"></i> تتبع شحنتك</h2>
+                    <p>أدخل رقم التتبع للاطلاع على حالة الشحنة</p>
+                    <div class="tracking-input-group">
+                        <input type="text" id="trackingSearchInput" placeholder="TRK-XXXXXXXXX" oninput="this.value = this.value.toUpperCase()">
+                        <button class="btn btn-primary" onclick="searchTracking()">
+                            <i class="fas fa-search"></i> تتبع
+                        </button>
+                    </div>
+                </div>
+
+                <!-- نتيجة التتبع -->
+                <div id="trackingResult" style="display:none;margin-bottom:30px"></div>
+
+                <!-- أزرار -->
+                <div class="flex items-center justify-between flex-wrap gap-20 mb-20">
+                    <h3 style="font-size:18px"><i class="fas fa-list text-info"></i> جميع الشحنات</h3>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="openCreateShipmentModal()">
+                            <i class="fas fa-plus"></i> إنشاء شحنة جديدة
+                        </button>
+                        <select class="filter-select" id="shipmentStatusFilter" onchange="loadShipments()">
+                            <option value="">كل الحالات</option>
+                            <option value="preparing">جاري التجهيز</option>
+                            <option value="shipped">تم الشحن</option>
+                            <option value="in_transit">في الطريق</option>
+                            <option value="delivered">تم التسليم</option>
+                            <option value="cancelled">ملغية</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- جدول الشحنات -->
+                <div class="card">
+                    <div class="card-body no-padding">
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>رقم التتبع</th>
+                                        <th>الموزع</th>
+                                        <th>المنتجات</th>
+                                        <th>الحالة</th>
+                                        <th>التاريخ</th>
+                                        <th>إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shipmentsTable"></tbody>
+                            </table>
+                        </div>
+                        <div id="shipmentsEmptyState" style="display:none">
+                            <div class="empty-state">
+                                <i class="fas fa-truck"></i>
+                                <h3>لا توجد شحنات</h3>
+                                <p>ابدأ بإنشاء شحنة جديدة</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- نافذة إنشاء شحنة -->
+    <div class="modal-overlay" id="createShipmentModal">
+        <div class="modal" style="max-width:650px">
+            <div class="modal-header">
+                <h3 class="modal-title">إنشاء شحنة جديدة</h3>
+                <button class="modal-close" onclick="closeModal('createShipmentModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">اختر الموزع *</label>
+                    <select class="form-control" id="shipmentDistributor" required>
+                        <option value="">-- اختر الموزع --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">إضافة منتجات *</label>
+                    <select class="form-control" id="productSelector" onchange="addProductToShipment()">
+                        <option value="">-- اختر منتج للإضافة --</option>
+                    </select>
+                </div>
+
+                <div id="shipmentProductsList" style="margin-bottom:16px">
+                    <!-- المنتجات المختارة -->
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">ملاحظات</label>
+                    <textarea class="form-control" id="shipmentNotes" placeholder="ملاحظات إضافية..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success" onclick="submitShipment()">
+                    <i class="fas fa-truck"></i> إنشاء الشحنة
+                </button>
+                <button class="btn btn-outline" onclick="closeModal('createShipmentModal')">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تفاصيل الشحنة -->
+    <div class="modal-overlay" id="shipmentDetailModal">
+        <div class="modal" style="max-width:700px">
+            <div class="modal-header">
+                <h3 class="modal-title">تفاصيل الشحنة</h3>
+                <button class="modal-close" onclick="closeModal('shipmentDetailModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="shipmentDetailBody">
+                <!-- يتم ملؤها بـ JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تحديث الحالة -->
+    <div class="modal-overlay" id="updateStatusModal">
+        <div class="modal" style="max-width:420px">
+            <div class="modal-header">
+                <h3 class="modal-title">تحديث حالة الشحنة</h3>
+                <button class="modal-close" onclick="closeModal('updateStatusModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="updateShipmentId">
+                <div class="form-group">
+                    <label class="form-label">الحالة الجديدة</label>
+                    <select class="form-control" id="newShipmentStatus">
+                        <option value="preparing">جاري التجهيز</option>
+                        <option value="shipped">تم الشحن</option>
+                        <option value="in_transit">في الطريق</option>
+                        <option value="delivered">تم التسليم</option>
+                        <option value="cancelled">ملغية</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">ملاحظة (اختياري)</label>
+                    <input type="text" class="form-control" id="statusNote" placeholder="مثال: تم التسليم للعميل">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="submitStatusUpdate()">
+                    <i class="fas fa-check"></i> تحديث
+                </button>
+                <button class="btn btn-outline" onclick="closeModal('updateStatusModal')">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/tracking.js"></script>
+</body>
+</html>

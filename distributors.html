@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المخزون | الموزعين</title>
+    <meta name="description" content="إدارة الموزعين وبيانات التواصل وتاريخ التعاملات">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-right">
+                    <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="fas fa-bars"></i></button>
+                    <h2 class="page-title">إدارة الموزعين</h2>
+                </div>
+                <div class="header-left">
+                    <div class="header-notification" onclick="window.location.href='index.html'">
+                        <i class="fas fa-home"></i>
+                    </div>
+                </div>
+            </header>
+
+            <div class="page-content">
+                <!-- إحصائيات الموزعين -->
+                <div class="stats-grid" id="distStats"></div>
+
+                <!-- جدول الموزعين -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="filters-bar">
+                            <div class="search-wrapper">
+                                <i class="fas fa-search"></i>
+                                <input type="text" class="search-input" placeholder="بحث عن موزع..." id="distSearchInput" oninput="filterDistributors()">
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" onclick="openAddDistModal()">
+                            <i class="fas fa-user-plus"></i> إضافة موزع
+                        </button>
+                    </div>
+                    <div class="card-body no-padding">
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>اسم الموزع</th>
+                                        <th>رقم الهاتف</th>
+                                        <th>البريد الإلكتروني</th>
+                                        <th>العنوان</th>
+                                        <th>عدد الشحنات</th>
+                                        <th>تاريخ الإضافة</th>
+                                        <th>إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="distTable"></tbody>
+                            </table>
+                        </div>
+                        <div id="distEmptyState" style="display:none">
+                            <div class="empty-state">
+                                <i class="fas fa-users"></i>
+                                <h3>لا يوجد موزعين</h3>
+                                <p>ابدأ بإضافة موزعين جدد</p>
+                                <button class="btn btn-primary" onclick="openAddDistModal()">
+                                    <i class="fas fa-user-plus"></i> إضافة أول موزع
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- نافذة إضافة/تعديل موزع -->
+    <div class="modal-overlay" id="distModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="distModalTitle">إضافة موزع جديد</h3>
+                <button class="modal-close" onclick="closeModal('distModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="distForm" onsubmit="saveDistributor(event)">
+                    <input type="hidden" id="distId">
+                    <div class="form-group">
+                        <label class="form-label">اسم الموزع / الشركة *</label>
+                        <input type="text" class="form-control" id="distName" required placeholder="مثال: شركة التقنية الحديثة">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">رقم الهاتف</label>
+                            <input type="tel" class="form-control" id="distPhone" placeholder="05XXXXXXXX">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">البريد الإلكتروني</label>
+                            <input type="email" class="form-control" id="distEmail" placeholder="email@example.com">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">العنوان</label>
+                        <input type="text" class="form-control" id="distAddress" placeholder="المدينة - الحي - الشارع">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">ملاحظات</label>
+                        <textarea class="form-control" id="distNotes" placeholder="أي ملاحظات إضافية..."></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="document.getElementById('distForm').requestSubmit()">
+                    <i class="fas fa-save"></i> <span id="distSubmitText">حفظ</span>
+                </button>
+                <button class="btn btn-outline" onclick="closeModal('distModal')">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تفاصيل الموزع -->
+    <div class="modal-overlay" id="distDetailModal">
+        <div class="modal" style="max-width:650px">
+            <div class="modal-header">
+                <h3 class="modal-title" id="distDetailTitle">تفاصيل الموزع</h3>
+                <button class="modal-close" onclick="closeModal('distDetailModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="distDetailBody">
+                <!-- يتم ملؤها بـ JS -->
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/distributors.js"></script>
+</body>
+</html>

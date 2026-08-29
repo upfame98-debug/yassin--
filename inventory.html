@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المخزون | إدارة المخزون</title>
+    <meta name="description" content="إدارة المنتجات والبضائع في المخزون - إضافة وتعديل وحذف وبحث">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-right">
+                    <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="fas fa-bars"></i></button>
+                    <h2 class="page-title">إدارة المخزون</h2>
+                </div>
+                <div class="header-left">
+                    <div class="header-notification" onclick="window.location.href='index.html'">
+                        <i class="fas fa-home"></i>
+                    </div>
+                </div>
+            </header>
+
+            <div class="page-content">
+                <!-- شريط الأدوات -->
+                <div class="card mb-20">
+                    <div class="card-header">
+                        <div class="filters-bar">
+                            <div class="search-wrapper">
+                                <i class="fas fa-search"></i>
+                                <input type="text" class="search-input" placeholder="بحث عن منتج..." id="searchInput"
+                                    oninput="filterProducts()">
+                            </div>
+                            <select class="filter-select" id="categoryFilter" onchange="filterProducts()">
+                                <option value="">كل الفئات</option>
+                            </select>
+                            <select class="filter-select" id="stockFilter" onchange="filterProducts()">
+                                <option value="">كل الحالات</option>
+                                <option value="low">مخزون منخفض</option>
+                                <option value="out">نفذ من المخزون</option>
+                                <option value="ok">متوفر</option>
+                            </select>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="openAddProductModal()">
+                                <i class="fas fa-plus"></i> إضافة منتج
+                            </button>
+                            <button class="btn btn-outline" onclick="exportProducts()">
+                                <i class="fas fa-download"></i> تصدير
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body no-padding">
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>اسم المنتج</th>
+                                        <th>الفئة</th>
+                                        <th>الكمية</th>
+                                        <th>السعر</th>
+                                        <th>الحد الأدنى</th>
+                                        <th>الحالة</th>
+                                        <th>تاريخ الإضافة</th>
+                                        <th>إجراءات</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="productsTable">
+                                    <!-- يتم ملؤها بـ JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="emptyState" style="display:none">
+                            <div class="empty-state">
+                                <i class="fas fa-box-open"></i>
+                                <h3>لا توجد منتجات</h3>
+                                <p>ابدأ بإضافة منتجات جديدة للمخزون</p>
+                                <button class="btn btn-primary" onclick="openAddProductModal()">
+                                    <i class="fas fa-plus"></i> إضافة أول منتج
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- نافذة إضافة/تعديل منتج -->
+    <div class="modal-overlay" id="productModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="productModalTitle">إضافة منتج جديد</h3>
+                <button class="modal-close" onclick="closeModal('productModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="productForm" onsubmit="saveProduct(event)">
+                    <input type="hidden" id="productId">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">اسم المنتج *</label>
+                            <input type="text" class="form-control" id="productName" required
+                                placeholder="مثال: لابتوب HP">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">الفئة *</label>
+                            <input type="text" class="form-control" id="productCategory" required
+                                placeholder="مثال: إلكترونيات" list="categoryList">
+                            <datalist id="categoryList"></datalist>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">الكمية *</label>
+                            <input type="number" class="form-control" id="productQuantity" required min="0"
+                                placeholder="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">السعر (ج.م) *</label>
+                            <input type="number" class="form-control" id="productPrice" required min="0" step="0.01"
+                                placeholder="0.00">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الحد الأدنى للمخزون</label>
+                        <input type="number" class="form-control" id="productMinStock" min="0" value="5"
+                            placeholder="5">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="document.getElementById('productForm').requestSubmit()">
+                    <i class="fas fa-save"></i> <span id="productSubmitText">حفظ</span>
+                </button>
+                <button class="btn btn-outline" onclick="closeModal('productModal')">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تعديل الكمية -->
+    <div class="modal-overlay" id="adjustModal">
+        <div class="modal" style="max-width:400px">
+            <div class="modal-header">
+                <h3 class="modal-title">تعديل الكمية</h3>
+                <button class="modal-close" onclick="closeModal('adjustModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <p id="adjustProductName" style="margin-bottom:16px;font-weight:600;"></p>
+                <input type="hidden" id="adjustProductId">
+                <div class="form-group">
+                    <label class="form-label">الكمية (+ للإضافة، - للسحب)</label>
+                    <input type="number" class="form-control" id="adjustAmount" placeholder="مثال: 10 أو -5">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">السبب (اختياري)</label>
+                    <input type="text" class="form-control" id="adjustReason" placeholder="مثال: توريد جديد">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success" onclick="saveAdjustment()">
+                    <i class="fas fa-check"></i> تطبيق
+                </button>
+                <button class="btn btn-outline" onclick="closeModal('adjustModal')">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/inventory.js"></script>
+</body>
+
+</html>

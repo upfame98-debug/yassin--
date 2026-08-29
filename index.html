@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المخزون | لوحة التحكم</title>
+    <meta name="description" content="لوحة تحكم نظام إدارة المخزون والموزعين وتتبع الشحنات">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <!-- الشريط الجانبي -->
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+        <!-- المحتوى الرئيسي -->
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-right">
+                    <button class="mobile-menu-btn" id="mobileMenuBtn">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h2 class="page-title">لوحة التحكم</h2>
+                </div>
+                <div class="header-left">
+                    <div class="header-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" placeholder="بحث سريع..." id="globalSearch">
+                    </div>
+                    <div class="header-notification" onclick="window.location.href='inventory.html'">
+                        <i class="fas fa-bell"></i>
+                        <span class="notification-dot" id="notificationDot" style="display:none"></span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="page-content">
+                <!-- البطاقات الإحصائية -->
+                <div class="stats-grid" id="statsGrid">
+                    <!-- يتم ملؤها بـ JS -->
+                </div>
+
+                <!-- الرسوم البيانية -->
+                <div class="charts-grid">
+                    <div class="card animate-in">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fas fa-chart-pie"></i> توزيع المخزون حسب الفئة</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="categoryChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card animate-in">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fas fa-chart-line"></i> حالة الشحنات</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="shipmentsChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- قسمين: تنبيهات + آخر النشاطات -->
+                <div class="charts-grid">
+                    <!-- تنبيهات المخزون المنخفض -->
+                    <div class="card animate-in">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fas fa-exclamation-triangle text-warning"></i> تنبيهات
+                                المخزون</h3>
+                            <a href="inventory.html" class="btn btn-sm btn-outline">عرض الكل</a>
+                        </div>
+                        <div class="card-body no-padding">
+                            <div id="lowStockList">
+                                <!-- يتم ملؤها بـ JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- آخر النشاطات -->
+                    <div class="card animate-in">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fas fa-history text-info"></i> آخر النشاطات</h3>
+                        </div>
+                        <div class="card-body no-padding" style="padding: 0 20px;">
+                            <ul class="activity-list" id="activityList">
+                                <!-- يتم ملؤها بـ JS -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        // تهيئة الشريط الجانبي
+        document.getElementById('sidebar').innerHTML = getSidebarHTML('dashboard');
+
+        // ---- تحميل الإحصائيات ----
+        function loadDashboardStats() {
+            const stats = getDashboardStats();
+            const lowStock = getLowStockProducts();
+
+            // تحديث إشعار
+            const dot = document.getElementById('notificationDot');
+            if (dot) dot.style.display = lowStock.length > 0 ? 'block' : 'none';
+
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-card primary animate-in">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-boxes"></i></div>
+                    </div>
+                    <div class="stat-value">${formatNumber(stats.totalProducts)}</div>
+                    <div class="stat-label">إجمالي المنتجات</div>
+                </div>
+                <div class="stat-card success animate-in">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-cubes"></i></div>
+                    </div>
+                    <div class="stat-value">${formatNumber(stats.totalQuantity)}</div>
+                    <div class="stat-label">إجمالي الكميات</div>
+                </div>
+                <div class="stat-card info animate-in">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-users"></i></div>
+                    </div>
+                    <div class="stat-value">${formatNumber(stats.totalDistributors)}</div>
+                    <div class="stat-label">الموزعين</div>
+                </div>
+                <div class="stat-card warning animate-in">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-shipping-fast"></i></div>
+                    </div>
+                    <div class="stat-value">${formatNumber(stats.activeShipments)}</div>
+                    <div class="stat-label">شحنات نشطة</div>
+                </div>
+                <div class="stat-card danger animate-in">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                    </div>
+                    <div class="stat-value">${formatNumber(stats.lowStockCount)}</div>
+                    <div class="stat-label">تنبيهات مخزون منخفض</div>
+                </div>
+                <div class="stat-card primary animate-in">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-money-bill-wave"></i></div>
+                    </div>
+                    <div class="stat-value">${formatCurrency(stats.totalValue)}</div>
+                    <div class="stat-label">قيمة المخزون الإجمالية</div>
+                </div>
+            `;
+        }
+
+        // ---- رسم بياني: توزيع الفئات ----
+        function loadCategoryChart() {
+            const dist = getCategoryDistribution();
+            const labels = Object.keys(dist);
+            const data = Object.values(dist);
+
+            if (labels.length === 0) {
+                document.getElementById('categoryChart').parentElement.innerHTML =
+                    '<div class="empty-state"><i class="fas fa-chart-pie"></i><p>لا توجد بيانات</p></div>';
+                return;
+            }
+
+            const colors = [
+                '#6366f1', '#8b5cf6', '#ec4899', '#f43f5e',
+                '#f59e0b', '#10b981', '#3b82f6', '#14b8a6',
+                '#f97316', '#a855f7', '#06b6d4', '#84cc16'
+            ];
+
+            new Chart(document.getElementById('categoryChart'), {
+                type: 'doughnut',
+                data: {
+                    labels,
+                    datasets: [{
+                        data,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderColor: 'transparent',
+                        borderWidth: 0,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            rtl: true,
+                            labels: {
+                                color: '#94a3b8',
+                                font: { family: 'Cairo', size: 12 },
+                                padding: 16,
+                                usePointStyle: true,
+                                pointStyleWidth: 10
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        // ---- رسم بياني: حالة الشحنات ----
+        function loadShipmentsChart() {
+            const shipments = getShipments();
+            const container = document.getElementById('shipmentsChart').parentElement;
+
+            if (shipments.length === 0) {
+                container.innerHTML = '<div class="empty-state" style="padding:40px 10px"><i class="fas fa-truck" style="font-size:36px;margin-bottom:10px"></i><p>لا توجد شحنات مسجلة بعد</p></div>';
+                return;
+            }
+
+            const statusCounts = {
+                'جاري التجهيز': 0,
+                'تم الشحن': 0,
+                'في الطريق': 0,
+                'تم التسليم': 0,
+                'ملغية': 0
+            };
+
+            const statusMap = {
+                preparing: 'جاري التجهيز',
+                shipped: 'تم الشحن',
+                in_transit: 'في الطريق',
+                delivered: 'تم التسليم',
+                cancelled: 'ملغية'
+            };
+
+            shipments.forEach(s => {
+                const label = statusMap[s.status] || s.status;
+                if (statusCounts[label] !== undefined) statusCounts[label]++;
+            });
+
+            new Chart(document.getElementById('shipmentsChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(statusCounts),
+                    datasets: [{
+                        label: 'عدد الشحنات',
+                        data: Object.values(statusCounts),
+                        backgroundColor: ['#f59e0b', '#3b82f6', '#8b5cf6', '#10b981', '#ef4444'],
+                        borderRadius: 8,
+                        borderSkipped: false,
+                        barThickness: 40
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8', font: { family: 'Cairo', size: 11 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { family: 'Cairo' },
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ---- تنبيهات المخزون المنخفض ----
+        function loadLowStock() {
+            const lowStock = getLowStockProducts();
+            const container = document.getElementById('lowStockList');
+
+            if (lowStock.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding:30px">
+                        <i class="fas fa-check-circle text-success"></i>
+                        <h3>كل شيء جيد!</h3>
+                        <p>لا توجد منتجات بمخزون منخفض</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>المنتج</th>
+                            <th>الكمية</th>
+                            <th>الحد الأدنى</th>
+                            <th>الحالة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${lowStock.map(p => `
+                            <tr>
+                                <td><strong>${p.name}</strong></td>
+                                <td>${formatNumber(p.quantity)}</td>
+                                <td>${formatNumber(p.minStock)}</td>
+                                <td>
+                                    <span class="badge ${p.quantity === 0 ? 'cancelled' : 'low-stock'}">
+                                        ${p.quantity === 0 ? 'نفذ' : 'منخفض'}
+                                    </span>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+        }
+
+        // ---- آخر النشاطات ----
+        function loadActivities() {
+            const activities = getActivities(8);
+            const container = document.getElementById('activityList');
+
+            if (activities.length === 0) {
+                container.innerHTML = '<li class="empty-state" style="padding:30px"><p>لا توجد نشاطات بعد</p></li>';
+                return;
+            }
+
+            const typeConfig = {
+                product_add: { icon: 'fa-plus', class: 'add' },
+                product_update: { icon: 'fa-edit', class: 'update' },
+                product_delete: { icon: 'fa-trash', class: 'remove' },
+                stock_adjust: { icon: 'fa-exchange-alt', class: 'update' },
+                distributor_add: { icon: 'fa-user-plus', class: 'add' },
+                distributor_update: { icon: 'fa-user-edit', class: 'update' },
+                distributor_delete: { icon: 'fa-user-minus', class: 'remove' },
+                shipment_create: { icon: 'fa-truck', class: 'shipment' },
+                shipment_update: { icon: 'fa-truck-loading', class: 'shipment' }
+            };
+
+            container.innerHTML = activities.map(a => {
+                const config = typeConfig[a.type] || { icon: 'fa-circle', class: 'update' };
+                return `
+                    <li class="activity-item">
+                        <div class="activity-icon ${config.class}">
+                            <i class="fas ${config.icon}"></i>
+                        </div>
+                        <div>
+                            <div class="activity-text">${a.description}</div>
+                            <div class="activity-time">${formatDateTime(a.date)}</div>
+                        </div>
+                    </li>`;
+            }).join('');
+        }
+
+        // ---- تحميل كل شيء ----
+        loadDashboardStats();
+        loadCategoryChart();
+        loadShipmentsChart();
+        loadLowStock();
+        loadActivities();
+    </script>
+</body>
+
+</html>
